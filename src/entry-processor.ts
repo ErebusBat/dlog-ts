@@ -42,6 +42,7 @@ export type ProcessingRule = PrefixRule | GlobalRule;
 export interface ProcessEntryOptions {
   readonly now: Date;
   readonly explicitTimestamp?: Date;
+  readonly timestampMode?: "parse-prefixes" | "literal";
   readonly entryPrefix?: (entryText: string, timestamp: Date) => string;
 }
 
@@ -105,7 +106,10 @@ function preprocessTimestamp(
   input: string,
   options: ProcessEntryOptions,
 ): PreprocessedEntry {
-  const relativeMatch = /^-([0-9hm]+)\|\s*(.*)$/s.exec(input);
+  const relativeMatch =
+    options.timestampMode === "literal"
+      ? null
+      : /^-([0-9hm]+)\|\s*(.*)$/s.exec(input);
   if (relativeMatch !== null) {
     rejectCompetingTimestamp(options.explicitTimestamp);
     const duration = relativeMatch[1];
@@ -120,7 +124,10 @@ function preprocessTimestamp(
     };
   }
 
-  const absoluteMatch = /^(\d{2}):?(\d{2})\|\s*(.*)$/s.exec(input);
+  const absoluteMatch =
+    options.timestampMode === "literal"
+      ? null
+      : /^(\d{2}):?(\d{2})\|\s*(.*)$/s.exec(input);
   if (absoluteMatch !== null) {
     rejectCompetingTimestamp(options.explicitTimestamp);
     const hours = absoluteMatch[1];

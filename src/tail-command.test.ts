@@ -361,6 +361,45 @@ describe("tail CLI conformance", () => {
     );
   });
 
+  test.each(["always", "never"])(
+    "TAIL-04b consumes nested link destinations with color=%s",
+    async (color) => {
+      const source =
+        "# Log\n\n- *08:18* - Archived old Rita tasks; [🦇 slack](https://example.com/thread?thread_ts=📞 [179-207-2256](tel:1792072256).977979&cid=channel)\n";
+      const fixture = await tailFixture(source);
+      expect(
+        await runCli(
+          "dlog",
+          ["tail", `--color=${color}`],
+          fixture.dependencies,
+        ),
+      ).toBe(0);
+      expect(fixture.io.output.replace(/\x1b\[[0-9;]*m/g, "")).toBe(
+        `${DATE_HEADING}Log\n- 08:18 - Archived old Rita tasks; 🦇 slack\n`,
+      );
+      expect(await readFile(fixture.documentPath, "utf8")).toBe(source);
+    },
+  );
+
+  test.each([
+    ["[page](https://example.com/a_(b_(c))) after", "page after"],
+    [String.raw`[page](https://example.com/a\)b) after`, "page after"],
+    ["[one](a(b)) [two](c) [[Page|wiki]]", "one two wiki"],
+    ["[page](https://example.com/a(b)", "[page](https://example.com/a(b)"],
+    ["[empty]() after", "empty after"],
+  ])("TAIL-04c renders destination boundaries in %s", async (input, output) => {
+    const fixture = await tailFixture(`# Log
+
+${input}
+`);
+    expect(
+      await runCli("dlog", ["tail", "--color=never"], fixture.dependencies),
+    ).toBe(0);
+    expect(fixture.io.output).toBe(`${DATE_HEADING}Log
+${output}
+`);
+  });
+
   test("TAIL-32 renders inline code without backticks on an adaptive background", async () => {
     const fixture = await tailFixture(
       "# Log\n\n- *12:30* - Ran `dlog tail`; keep `unfinished\n",

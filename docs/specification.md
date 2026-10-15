@@ -151,6 +151,9 @@ rest of the line is not canonical. Only the marker and separator characters,
 not surrounding whitespace, receive their respective roles.
 
 Parsing precedence is links first, then inline code, bold, then italic.
+External-link destinations consume balanced parentheses, ignoring backslash-escaped
+characters when counting delimiters. The entire destination is hidden, including
+any nested link text; an unmatched outer parenthesis leaves the link literal.
 Unmatched or unterminated markers render literally. Markup inside link display
 text and inline code is not further parsed. Inline roles compose with `message`:
 modifiers accumulate and an inline foreground or background replaces the

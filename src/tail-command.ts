@@ -48,7 +48,7 @@ export interface TailCommandDependencies {
 }
 
 const LINK_PATTERN =
-  /\[\[(?<page>[^\]|]+)\|(?<display>[^\]]+)\]\]|\[\[(?<bare>[^\]|]+)\]\]|\[(?<label>[^\]]+)\]\((?<url>[^)]*)\)/g;
+  /\[\[(?<page>[^\]|]+)\|(?<display>[^\]]+)\]\]|\[\[(?<bare>[^\]|]+)\]\]|\[(?<label>[^\]]+)\](?<url>\()/g;
 
 export class TailCommand {
   readonly #dependencies: TailCommandDependencies;
@@ -570,6 +570,16 @@ function renderInlineMarkup(text: string, styler?: ThemeStyler): string {
   let cursor = 0;
   for (const match of text.matchAll(LINK_PATTERN)) {
     const index = match.index;
+    if (index < cursor) {
+      continue;
+    }
+    const isExternal = match.groups?.["url"] !== undefined;
+    const end = isExternal
+      ? findLinkDestinationEnd(text, index + match[0].length)
+      : index + match[0].length;
+    if (end === undefined) {
+      continue;
+    }
     output += renderCodeAndEmphasis(text.slice(cursor, index), styler);
     const display =
       match.groups?.["display"] ??
@@ -577,13 +587,34 @@ function renderInlineMarkup(text: string, styler?: ThemeStyler): string {
       match.groups?.["bare"] ??
       match.groups?.["label"] ??
       match[0];
-    const role =
-      match.groups?.["url"] === undefined ? "wiki_link" : "external_link";
+    const role = isExternal ? "external_link" : "wiki_link";
     output += styler?.apply(role, display, "message") ?? display;
-    cursor = index + match[0].length;
+    cursor = end;
   }
   output += renderCodeAndEmphasis(text.slice(cursor), styler);
   return output;
+}
+
+// The opening parenthesis has already been consumed by LINK_PATTERN.
+function findLinkDestinationEnd(
+  text: string,
+  start: number,
+): number | undefined {
+  let depth = 1;
+  for (let index = start; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === "\\") {
+      index += 1;
+    } else if (character === "(") {
+      depth += 1;
+    } else if (character === ")") {
+      depth -= 1;
+      if (depth === 0) {
+        return index + 1;
+      }
+    }
+  }
+  return undefined;
 }
 
 function renderCodeAndEmphasis(text: string, styler?: ThemeStyler): string {

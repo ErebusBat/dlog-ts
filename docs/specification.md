@@ -345,6 +345,18 @@ rule files own only includes, plugins, and processing rules.
 
 Reject duplicate prefix keys and duplicate global/wiki-link keys. The current program treats a global string and a global pattern as distinct only when the configuration representation considers those keys distinct; preserve that rule in the chosen portable format.
 
+### Multiple literal inputs
+
+Every rule kind accepts `match` as either a nonempty string or a nonempty
+array of nonempty strings. A list represents consecutive substitutions at that
+rule's position, in array order. Each substitution sees the previous one's
+output; callbacks receive the entry before their individual substitution.
+Duplicate-key validation applies to every input, within and across rules.
+Disabled lists are schema-validated but do not register keys.
+Pattern and named matchers remain scalar and mutually exclusive with `match`.
+Rule inspection counts a list as one configured rule and prints its complete
+JSON input array with the shared replacement or plugin.
+
 ### Callback contract
 
 A dynamic global substitution callback receives:
@@ -615,3 +627,23 @@ In particular, do not silently change these behaviors in a strict replica:
 - The writer deletes nonstandard content from the log section.
 - Sorting is lexical over lowercase whole lines, not a semantic timestamp sort.
 - Serialization strips the document's final line and normally removes the terminal newline.
+## Structured capture library
+
+`src/capture-append.ts` exposes `CaptureAppender.append({ line, capturedAt? })`
+for in-process capture services. It loads the same TOML configuration, applies
+the same rules and plugins, discovers the daily document, and uses the existing
+document normalization/deduplication behavior. It neither invokes the CLI nor
+creates missing notes. It resolves after successful append or an unchanged
+duplicate; failures reject. Callers serialize complete operations when needed.
+
+`capturedAt` is an optional RFC3339 string with uppercase T/Z or a numeric
+offset, valid Gregorian year 0001..9999, and optional fractional seconds.
+Leap seconds and offset hours above 23 are rejected. The instant is interpreted
+in the process timezone for day selection. When absent, the appender samples
+its injected clock. The line is nonblank scalar text, at most 16384 UTF-8 bytes,
+without CR/LF/U+0085/U+2028/U+2029.
+
+Structured captures treat timestamp-looking prefixes as literal text, including
+when capturedAt is omitted. The existing dot expansion and rule processing
+remain active; processed text may be trimmed or replaced. Empty processed text
+fails. CLI timestamp-prefix behavior is unchanged.

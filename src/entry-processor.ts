@@ -90,9 +90,8 @@ export class EntryProcessor {
     }
 
     entryText = entryText.trim();
-    const renderedEntry = `${
-      options.entryPrefix?.(entryText, preprocessed.timestamp) ?? ""
-    }${entryText}`;
+    const renderedEntry = `${options.entryPrefix?.(entryText, preprocessed.timestamp) ?? ""
+      }${entryText}`;
 
     return {
       timestamp: preprocessed.timestamp,
@@ -150,7 +149,8 @@ function preprocessTimestamp(
   const timestamp = new Date(options.explicitTimestamp ?? options.now);
   return {
     timestamp,
-    text: input === "." ? "⬆︎" : input,
+    // text: input === "." ? "⬆︎" : input,
+    text: input === "." ? "⇀︎" : input,
   };
 }
 

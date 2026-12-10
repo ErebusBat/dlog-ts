@@ -77,7 +77,7 @@ describe("structured capture library", () => {
       const content = await readFile(path, "utf8");
       expect(content).toContain("- *13:14* - 12:34|literal");
       expect(content).toContain("- *11:12* - -5|literal");
-      expect(content).toContain("- *13:14* - ⬆︎");
+      expect(content).toContain("- *13:14* - ⇀");
     }));
   test("uses the captured instant across midnight with offsets and fractions", async () =>
     fixture(async (appender, root) => {

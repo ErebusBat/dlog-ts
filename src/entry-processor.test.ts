@@ -143,7 +143,8 @@ describe("timestamp conformance", () => {
     ["-1h3m|W on PAGE", 9, 27, "W on PAGE"],
     ["-45m|W on PAGE", 9, 45, "W on PAGE"],
     ["-3h|W on PAGE", 7, 30, "W on PAGE"],
-    [".", 10, 30, "⬆︎"],
+    // [".", 10, 30, "⬆︎"],
+    [".", 10, 30, "⇀︎"],
     ["-5|.", 10, 25, "."],
   ] as const;
 

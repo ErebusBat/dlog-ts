@@ -58,14 +58,16 @@ flowchart LR
   S[Spotify helper] -. optional output .-> P
 ```
 
-The application is entirely local except for optional external executables such as the Spotify helper. It neither creates daily documents nor synchronizes them.
+Only the explicit `stream` command sends log contents to Styx Intake. Other
+commands run locally and may invoke configured external executables. The
+application never creates daily documents.
 
 ## Public command contracts
 
 The TypeScript CLI is one argv0-aware executable. `dlog` is a strict dispatcher
-requiring `append`, `fixup`, `tail`, `theme`, or `rules`. Symlinks named
+requiring `append`, `fixup`, `tail`, `stream`, `theme`, or `rules`. Symlinks named
 `dlog-append`, `dlog-fixup`, and `dlog-tail` infer the corresponding subcommand.
-`theme` and `rules` have no executable aliases.
+`stream`, `theme` and `rules` have no executable aliases.
 
 ### Append command
 
@@ -199,6 +201,46 @@ The command accepts one optional positional date argument selecting the day, def
 | Month name   | Full or three-letter English month, day, and year, with optional comma: `August 9 2026`, `Aug 9, 2026`. |
 
 A syntactic match that is semantically invalid — `31` in a 30-day month, `0230`, `2025` as `MMDD` (month 20) — is an error and never falls through to a later form. An argument matching no form is an error naming the unparseable input. A valid date whose daily document does not exist fails exactly as the append command's missing document does.
+
+### Stream command
+
+`dlog stream` is a read-only watcher. `--once` makes one snapshot attempt
+and exits with status 0 on HTTP 200 or 1 on failure. `--help` requires no
+configuration. Otherwise the command loads the usual document configuration,
+Intake destination and token once at startup.
+
+1. Use `--intake-url` and `--token-file` in preference to `UD_INTAKE_URL`
+   and `UD_INTAKE_TOKEN_FILE`. Require HTTPS except on loopback. Reject
+   credentials, queries and fragments. Read one `stx_i_` bearer from a
+   regular file with no group or other access. Never follow redirects.
+2. Read today's first `# Log` as for tail, in local time, once each second.
+   Wait for a readable section at startup, after midnight and through file
+   replacement. Send nothing while waiting. An empty section is valid.
+   Use the visible parts from [tail rendering](#rendering-rules), preserving
+   spacing and repeated rows. Omit the generated header, ANSI escapes,
+   truncation, theme data and hidden link destinations. Plain text has no role.
+3. POST JSON with bearer authorization, `collector` (`--collector`, default
+   `dlog`), `plugin` (`dlog`), tracing `id` and an ordered `lines` array.
+   First send a `text-log` Collection with `attributes.id` of `dlog` and
+   `values` containing the local `YYYY-MM-DD` document, revision and an
+   array of lines. Each line contains `parts` with literal `text` and
+   optional `role`. Only a single row appended to the last confirmed
+   same-day view adds a `text-line` Event in that request. Give it the same
+   id attribute, document, revision and UTC `observed_at`, plus the new
+   `line` in place of the array. Startup always sends a snapshot alone.
+4. Reserve a revision before delivery in `$XDG_STATE_HOME/dlog/stream.sqlite`
+   (default state home `~/.local/state`). Start with Unix milliseconds and
+   increment by one per change to the document key or rendered parts. Save
+   only revision, SHA-256 digest and observation time. Reuse them for the
+   same content across restarts. Refuse concurrent writers and invalid state.
+5. Suppress unchanged views except on startup, recovery and a 30-second idle
+   refresh for Collector health. A missing section can leave the previous
+   snapshot stale. A new date always replaces the document.
+6. Serialize requests. In follow mode retry network errors, timeouts (15 s),
+   HTTP 408, 429 and 5xx with the identical body after 1, 2, 4, 8, 16 and
+   then 30 seconds per attempt. Read the latest view after recovery.
+   Other unsuccessful responses stop the command. Send operational messages
+   to stderr without printing log text, credentials or response bodies.
 
 ### Theme command
 

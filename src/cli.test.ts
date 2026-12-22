@@ -290,7 +290,7 @@ path = "rules.toml"
     const fixture = await cliFixture();
     expect(await runCli("dlog", [], fixture.dependencies)).toBe(1);
     expect(fixture.io.error).toContain(
-      "explicit append, fixup, tail, theme, or rules subcommand",
+      "explicit append, fixup, tail, stream, theme, or rules subcommand",
     );
   });
 

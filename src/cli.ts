@@ -37,11 +37,13 @@ import {
   type RulesCommandDependencies,
 } from "./rules-command.js";
 import { ThemeLoader, type ThemeProvider } from "./theme.js";
+import { runStream } from "./stream-command.js";
 
 const ROOT_HELP = `Usage:
   dlog append [--no-write] [--] [WORDS...]
   dlog fixup [OPTIONS]
   dlog tail [OPTIONS] [DATE]
+  dlog stream [OPTIONS]
   dlog theme [OPTIONS]
   dlog rules [COMMAND]
   dlog-append [--no-write] [--] [WORDS...]
@@ -148,6 +150,9 @@ export async function runCli(
     if (command === "tail") {
       return await runTail(arguments_.slice(1), dependencies);
     }
+    if (command === "stream") {
+      return await runStream(arguments_.slice(1), dependencies);
+    }
     if (command === "theme") {
       return await runTheme(arguments_.slice(1), dependencies);
     }
@@ -157,7 +162,7 @@ export async function runCli(
 
     dependencies.io.writeError(
       command === undefined
-        ? `dlog: an explicit append, fixup, tail, theme, or rules subcommand is required\n${ROOT_HELP}`
+        ? `dlog: an explicit append, fixup, tail, stream, theme, or rules subcommand is required\n${ROOT_HELP}`
         : `dlog: unknown subcommand: ${command}\n${ROOT_HELP}`,
     );
     return 1;

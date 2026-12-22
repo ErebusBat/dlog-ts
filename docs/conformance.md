@@ -312,6 +312,22 @@ These cases use local time `2025-07-25 10:30:00` (a Friday), a strftime `daily_p
 | TAIL-19 | `tail -0`.                                                   | Display today's (2025-07-25) section.                                                                          |
 | TAIL-20 | `tail -w`; run on Friday 2025-07-25, then Monday 2025-07-21. | Select Thursday 2025-07-24 and Friday 2025-07-18, respectively; each output starts with that date and weekday. |
 
+## Stream scenarios
+
+Use a temporary vault, private token, local HTTP server and controlled clock.
+
+| ID | Setup | Expected result |
+| --- | --- | --- |
+| STREAM-01 | Send a styled note containing links and ANSI escapes with `--once`. | One authorized snapshot contains full visible rows. The note is unchanged. State and terminal output omit the text and bearer. |
+| STREAM-02 | Change hidden text, append one repeated row, edit, reorder, append two, delete and clear. | Hidden changes are silent. Only the single append pairs its snapshot with a matching Event. Each visible change advances one revision. |
+| STREAM-03 | Start without a section, create it, idle for 30 seconds and cross midnight before tomorrow's note appears. | One-shot fails on absence. Follow waits, refreshes without another Event, then replaces the day. |
+| STREAM-04 | Fail an append with 503 and 429 and edit during retry. | Retry identical bytes in order with backoff, then send the edit. |
+| STREAM-04b | Stop during a long outage, then restart. | Delays stop growing at 30 seconds. Stop without another poll and release the writer lock. |
+| STREAM-05 | Restart after unconfirmed delivery, change the note, then corrupt the checkpoint. | Reuse the unchanged revision, advance on change and refuse corrupt state. |
+| STREAM-06 | Start another writer with the same state home. | The second process exits nonzero and sends nothing. |
+| STREAM-07 | Request help, omit settings or supply unsafe URLs, collectors or token files. | Help succeeds without settings. Invalid settings fail before posting. |
+| STREAM-08 | Respond with redirects, 400, 401 and 403. | Stop without following or retrying, showing only a sanitized error. |
+
 ## Theme scenarios
 
 | ID       | Setup / invocation                                                                                                     | Expected result                                                                                                                                                             |

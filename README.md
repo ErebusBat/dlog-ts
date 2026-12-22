@@ -72,6 +72,8 @@ dlog fixup                  # normalize once
 dlog fixup --watch          # continue watching
 dlog tail                   # print today's date and formatted # Log section
 dlog tail -f                # clear and redraw while following today's log; press lowercase r to reload
+dlog stream --once          # send today's visible log to Styx Intake
+dlog stream                 # publish it and keep following changes
 dlog tail --color=never     # plain log formatting for piping
 dlog tail -w                # previous weekday (Monday selects Friday)
 dlog tail -1                # yesterday's section
@@ -98,7 +100,7 @@ dlog-fixup --watch
 dlog-tail
 ```
 
-`theme` and `rules` intentionally have no argv0 aliases.
+`stream`, `theme` and `rules` have no argv0 aliases.
 
 Append arguments are joined with one space. Prefix an argument list with `--`
 to log a word that would otherwise be CLI syntax.
@@ -154,6 +156,41 @@ document appears. In an interactive terminal, press lowercase `r` (without
 Enter) to reload configuration and theme and force a complete clear-and-redraw
 on the next poll; other keys have no effect. Piped runs do not install keyboard
 input handling.
+
+## Stream to Universal Dash
+
+`dlog stream` runs in the foreground. It reads the same daily document as
+`dlog tail`. **All Browser Faces can receive the displayed text.** The broker
+retains the current snapshot when the sender stops. Use a synthetic vault
+and a local Intake endpoint for a trial.
+
+Give a single writer a dedicated Intake token for Collector `dlog` with both
+`text-log.dlog` and `text-line.dlog` write grants. Put only the bearer in a
+private file (mode 0600). Supply the full publish URL and token file path
+through the environment or with `--intake-url` and `--token-file`.
+
+```bash
+export UD_INTAKE_URL='http://127.0.0.1:8091/intake/v1/publish'
+export UD_INTAKE_TOKEN_FILE="$HOME/.config/dlog/intake-token"
+dlog stream --once
+dlog stream
+```
+
+Use HTTPS for remote Intake. If the token names another Collector, add
+`--collector NAME` to both commands. The Plugin and log id stay `dlog`.
+The one-shot check exercises the snapshot grant. Append one line while
+following to exercise the Event grant. Open the `mbp-right` Screen to verify
+the result. HTTP 200 confirms broker receipt.
+
+For a service, run the second command with the same environment, time zone,
+configuration and read access to the vault. Keep the state directory
+(`$XDG_STATE_HOME/dlog`, normally `~/.local/state/dlog`) writable and
+persistent across restarts. Its SQLite file stores the revision, observation
+time and digest. A single process holds the writer lock. Stop it before
+another run, including `--once`. Restart after changing the token or config.
+An unavailable note leaves the last document visible. A present, empty
+`# Log` clears it. See the [stream contract](docs/specification.md#stream-command)
+for retry and rollover behavior.
 
 ## Application configuration
 

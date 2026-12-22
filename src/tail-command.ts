@@ -5,6 +5,7 @@ import {
   type LoadedConfiguration,
 } from "./configuration.js";
 import type { DailyDocumentReader } from "./daily-document.js";
+import { logLineParts } from "./log-line.js";
 import { DlogError } from "./dlog-error.js";
 import type { FileHasher, WatchClock } from "./fixup-watcher.js";
 import {
@@ -46,9 +47,6 @@ export interface TailCommandDependencies {
   readonly hasher: FileHasher;
   readonly keepWatching: () => boolean;
 }
-
-const LINK_PATTERN =
-  /\[\[(?<page>[^\]|]+)\|(?<display>[^\]]+)\]\]|\[\[(?<bare>[^\]|]+)\]\]|\[(?<label>[^\]]+)\](?<url>\()/g;
 
 export class TailCommand {
   readonly #dependencies: TailCommandDependencies;
@@ -538,122 +536,22 @@ export function renderLogSection(
 }
 
 export function renderTailLine(line: string, styler?: ThemeStyler): string {
-  const listMarker = /^([-+*])(?=\s)/.exec(line);
-  if (listMarker === null) {
-    return renderInlineMarkup(line, styler);
-  }
-
-  const marker = listMarker[1]!;
-  const remainder = line.slice(marker.length);
-  const timedEntry =
-    /^(\s+)\*((?:[01]\d|2[0-3]):[0-5]\d)\*(\s+)-(\s+)(.*)$/.exec(remainder);
-  const renderedMarker = styler?.apply("list_marker", marker) ?? marker;
-  if (timedEntry === null) {
-    return `${renderedMarker}${renderInlineMarkup(remainder, styler)}`;
-  }
-
-  const [, beforeTime, timestamp, beforeSeparator, afterSeparator, message] =
-    timedEntry;
-  return [
-    renderedMarker,
-    beforeTime,
-    styler?.apply("timestamp", timestamp!) ?? timestamp,
-    beforeSeparator,
-    styler?.apply("entry_separator", "-") ?? "-",
-    afterSeparator,
-    renderInlineMarkup(message!, styler),
-  ].join("");
-}
-
-function renderInlineMarkup(text: string, styler?: ThemeStyler): string {
-  let output = "";
-  let cursor = 0;
-  for (const match of text.matchAll(LINK_PATTERN)) {
-    const index = match.index;
-    if (index < cursor) {
-      continue;
-    }
-    const isExternal = match.groups?.["url"] !== undefined;
-    const end = isExternal
-      ? findLinkDestinationEnd(text, index + match[0].length)
-      : index + match[0].length;
-    if (end === undefined) {
-      continue;
-    }
-    output += renderCodeAndEmphasis(text.slice(cursor, index), styler);
-    const display =
-      match.groups?.["display"] ??
-      match.groups?.["page"] ??
-      match.groups?.["bare"] ??
-      match.groups?.["label"] ??
-      match[0];
-    const role = isExternal ? "external_link" : "wiki_link";
-    output += styler?.apply(role, display, "message") ?? display;
-    cursor = end;
-  }
-  output += renderCodeAndEmphasis(text.slice(cursor), styler);
-  return output;
-}
-
-// The opening parenthesis has already been consumed by LINK_PATTERN.
-function findLinkDestinationEnd(
-  text: string,
-  start: number,
-): number | undefined {
-  let depth = 1;
-  for (let index = start; index < text.length; index += 1) {
-    const character = text[index];
-    if (character === "\\") {
-      index += 1;
-    } else if (character === "(") {
-      depth += 1;
-    } else if (character === ")") {
-      depth -= 1;
-      if (depth === 0) {
-        return index + 1;
+  return logLineParts(line)
+    .map(({ text, role }) => {
+      if (!styler || !role) return text;
+      switch (role) {
+        case "list_marker":
+        case "timestamp":
+        case "entry_separator":
+        case "message":
+          return styler.apply(role, text);
+        default:
+          return styler.apply(role, text, "message");
       }
-    }
-  }
-  return undefined;
+    })
+    .join("");
 }
 
-function renderCodeAndEmphasis(text: string, styler?: ThemeStyler): string {
-  const pattern = /`([^`]+)`/g;
-  let output = "";
-  let cursor = 0;
-  for (const match of text.matchAll(pattern)) {
-    output += renderEmphasis(text.slice(cursor, match.index), styler);
-    const content = match[1]!;
-    output += styler?.apply("inline_code", content, "message") ?? content;
-    cursor = match.index + match[0].length;
-  }
-  output += renderEmphasis(text.slice(cursor), styler);
-  return output;
-}
-
-function renderEmphasis(text: string, styler?: ThemeStyler): string {
-  const pattern = /\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_/g;
-  let output = "";
-  let cursor = 0;
-  for (const match of text.matchAll(pattern)) {
-    output += renderMessageText(text.slice(cursor, match.index), styler);
-    const strong = match[1];
-    const content = strong ?? match[2] ?? match[3] ?? match[0];
-    output +=
-      styler?.apply(
-        strong === undefined ? "emphasis" : "strong",
-        content,
-        "message",
-      ) ?? content;
-    cursor = match.index + match[0].length;
-  }
-  output += renderMessageText(text.slice(cursor), styler);
-  return output;
-}
-
-function renderMessageText(text: string, styler?: ThemeStyler): string {
-  return styler?.apply("message", text) ?? text;
-}
 const ANSI_CSI_PATTERN = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 const ELLIPSIS = "…";
 const TAB_STOP = 8;
